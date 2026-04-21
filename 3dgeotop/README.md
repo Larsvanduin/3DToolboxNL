@@ -1,196 +1,124 @@
 # 3dgeotop
 
-Dit onderdeel van de 3DtoolboxNL richt zich op [GeoTOP (GTM)](https://basisregistratieondergrond.nl/inhoud-bro/registratieobjecten/modellen/geotop-gtm/).
+Dit onderdeel van 3DToolboxNL converteert [GeoTOP (GTM)](https://basisregistratieondergrond.nl/inhoud-bro/registratieobjecten/modellen/geotop-gtm/) voxelmodeldata naar 3D Tiles point clouds voor visualisatie in Cesium.
 
-> GeoTOP is een 3D-model dat de ondergrond tot maximaal 50 meter onder NAP in blokken (voxels) van 100 x 100 x 0,5 meter weergeeft. Het model  geeft informatie over de laagopbouw en grondsoort (zand, grind, klei of  veen) van de ondiepe ondergrond van Nederland.
+> GeoTOP is een 3D-model dat de ondergrond tot 50 meter onder NAP weergeeft in voxels van 100 x 100 x 0,5 meter. Het model geeft informatie over de laagopbouw en de grondsoort (zand, grind, klei of veen) van de ondiepe ondergrond van Nederland.
 
-Via het [BROloket](http://www.broloket.nl/) of [PDOK](http://www.pdok.nl/) kan het model als een zip-file gedownload worden.
+Het model kan als zipbestand worden gedownload via het [BROloket](http://www.broloket.nl/) of [PDOK](http://www.pdok.nl/).
 
 ## gt2pc
 
-Dit onderdeel van 3dgeotop is een converter om vanuit de csv betanden in de GeoTOP download een point cloud conform de 3dtiles standaard te maken. Zo'n point cloud kan vervolgens eenvoudig in Cesium worden getoond.
+`gt2pc.py` is een Python script dat GeoTOP CSV-bestanden converteert naar 3D Tiles point clouds geschikt voor Cesium.
 
 ### Principe van de conversie
 
-`gt2pc` gebruikt [py3dtiles](https://github.com/Oslandia/py3dtiles) voor het construeren van de point cloud in 3dtiles. `py3dtiles` kan helaas niet direct met de GeoTOP `.csv` bestanden uit de voeten. Een aantal zaken moeten aangepast:
+Het script gebruikt [py3dtiles](https://github.com/Oslandia/py3dtiles) voor het construeren van de point cloud in 3D Tiles. Omdat py3dtiles niet direct met GeoTOP CSV-bestanden overweg kan, verwerkt `gt2pc.py` de data eerst met `ogr2ogr`:
 
-- de juiste velden selecteren
-- de meest waarschijnlijke lithoklasse omrekenen naar een RGB-waarde
-- de meest waarschijnlijke lithoklasse omzetten naar een classificatie
-- een verticale overdrijving (x 100) toepassen
-- de nodata velden weglaten
+- De juiste velden selecteren
+- De meest waarschijnlijke lithoklasse omzetten naar een RGB-kleur via een lookup tabel (`lut.csv`)
+- De lithoklasse omzetten naar een classificatiewaarde
+- Een verticale overdrijving toepassen (standaard: 100x)
+- Nodata-waarden uitsluiten (tenzij `--nodata` is opgegeven)
 
- Deze aanpassingen kunnen allemaal uitgevoerd worden in 1 commando:
+De kleurentabel (`lut.csv`) koppelt lithoklassen aan kleuren op basis van [TNO-documentatie](https://www.tno.nl/media/1688/productieblad_geotop_modellering.pdf), aangevuld met klassen 9 en 10 uit het DINO-portaal:
+
+| Lithoklasse | Nummer | R | G | B |
+|---|---|---|---|---|
+| Antropogeen | 0 | 166 | 168 | 172 |
+| Organisch materiaal (veen) | 1 | 148 | 65 | 63 |
+| Klei | 2 | 46 | 162 | 64 |
+| Kleiig zand, zandig klei en leem | 3 | 173 | 215 | 80 |
+| Fijn zand | 5 | 231 | 231 | 28 |
+| Middelgrof zand | 6 | 231 | 231 | 28 |
+| Grof zand | 7 | 221 | 192 | 31 |
+| Grind | 8 | 207 | 155 | 35 |
+| Schelpen | 9 | 47 | 97 | 208 |
+| Zand met onbekende korrelgrootte | 10 | 231 | 231 | 28 |
+
+### Gebruik
+
+```
+python3 gt2pc.py [OPTIONS] file
+```
+
+| Argument | Beschrijving | Standaard |
+|----------|-------------|---------|
+| `file` | Het GeoTOP CSV-bestand om te converteren | *(verplicht)* |
+| `-v`, `--verbose` | Uitgebreide uitvoer (kan zeer lang zijn) | uit |
+| `--out OUT` | Uitvoermap voor 3D Tiles | `3dtiles` |
+| `--nodata` | Nodata-waarden meenemen in de uitvoer | uit |
+| `--multiplier N` | Z-as vermenigvuldigingsfactor (verticale overdrijving) | `100` |
+| `--srs_in EPSG` | Ruimtelijk referentiesysteem van de bron | `28992` |
+| `--srs_out EPSG` | Ruimtelijk referentiesysteem van de bestemming | `4978` |
+| `--color_table PATH` | Pad naar een aangepaste kleurentabel | `/home/lut.csv` |
+| `--clipsrc SRC` | Clippen op bounding box, WKT of datasource | geen |
+| `--clipsrclayer LAYER` | Benoemde laag uit de clip-datasource | geen |
+
+"Normaal gebruik" met standaard parameters is dan eenvoudig:
 
 ```bash
-ogr2ogr -dialect sqlite \
-		-sql "select x,y,z * 100, 1, lut.R, lut.G, lut.B, lut.klasse + 20 FROM sample as sample LEFT JOIN 'lut.csv'.lut as lut ON sample.lithoklasse = lut.klasse" \
-		-f "CSV" sample_ready_for_py3dtiles.csv sample.csv 
+python3 gt2pc.py sample.csv
 ```
 
-waarbij `lut.csv` een csv bestand is met de volgende inhoud:
-
-```
-klasse,R,G,B
-0,166,168,172
-1,148,65,63
-2,46,162,64
-3,173,215,80
-5,231,231,28
-6,231,231,28
-7,221,192,31
-8,207,155,35
-9,47,97,208
-10,231,231,28
-```
-
-Dit bestand is gebaseerd op https://www.tno.nl/media/1688/productieblad_geotop_modellering.pdf, aangevuld met klasse 9 en 10 opv de kleuren gebruikt in het DINO-loket; resulterend in de volgende tabel:
-
-| Lithoklasse (“categorie”)         | Nummer | R    | G    | B    |
-| --------------------------------- | ------ | ---- | ---- | ---- |
-| Antropogeen                       | 0      | 166  | 168  | 172  |
-| Organisch materiaal (veen)        | 1      | 148  | 65   | 63   |
-| Klei                              | 2      | 46   | 162  | 64   |
-| Kleiig zand, zandige klei en leem | 3      | 173  | 215  | 80   |
-| Fijn zand                         | 5      | 231  | 231  | 28   |
-| Midden zand                       | 6      | 231  | 231  | 28   |
-| Grof zand                         | 7      | 221  | 192  | 31   |
-| Grind                             | 8      | 207  | 155  | 35   |
-| Schelpen                          | 9      | 47   | 97   | 208  |
-| Zand met onbekende korrelgrootte  | 10     | 231  | 231  | 28   |
-
-Middels het volgende commando wordt de point cloud gemaakt:
-
-```bash
-py3dtiles convert -v --classification --srs_in 28992 --srs_out 4978 ./sample_ready_for_py3dtiles.csv
-```
-
-Er is een `xonsh` script gemaakt `gt2pc.xsh` om bovenstaande in 1 stap uit te voeren en optioneel nog wat zaken in te stellen als:
-
-- mate van verticale overdrijving
-- clippen tov een geometrie of bounding box
-- een andere kleurentabel
-
-### `gt2pc.xsh`
-
-`gt2pc.xsh` is een `xonsh` script om bovenstaande eenvoudig uit te voeren. Het heeft een eigen help beschikbaar die getoond wordt door het script uit te voeren zonder argumenten, of met `-h` of met `--help` parameters:
-
-```bash
-gt2pc.xsh -h
-```
-
-geeft:
-
-```bash
-usage: gt2pc [-h] [-v] [--out OUT] [--nodata] [--multiplier MULTIPLIER]
-             [--srs_in SRS_IN] [--srs_out SRS_OUT] [--color_table COLOR_TABLE]
-             [--clipsrc CLIPSRC] [--clipsrclayer CLIPSRCLAYER]
-             file
-
-This converter converts GeoTOP csv files to 3Dtiles.
-
-positional arguments:
-  file                  The GeoTOP file to process to convert.
-
-options:
-  -h, --help            show this help message and exit
-  -v, --verbose         Verbose output (can be very long).
-  --out OUT             The folder to store the 3dtiles. Defaults to 3dtiles.
-  --nodata              Store nodata values in the 3Dtiles.
-  --multiplier MULTIPLIER
-                        Z-axis multiplier. Defaults to 100.
-  --srs_in SRS_IN       The spatial reference system of the source. Defaults
-                        to 28992.
-  --srs_out SRS_OUT     The spatial reference system of the destination.
-                        Defaults to 4978.
-  --color_table COLOR_TABLE
-                        Path to a table overriding the RGB values for each
-                        litho class.
-  --clipsrc CLIPSRC     Clip geometries to one of "xmin ymin xmax ymax"|WKT|datasource. 
-  						See: https://gdal.org/programs/ogr2ogr.html#cmdoption-
-                        ogr2ogr-clipsrc
-  --clipsrclayer CLIPSRCLAYER
-                        Select the named layer from the source clip
-                        datasource. See:
-                        https://gdal.org/programs/ogr2ogr.html#cmdoption-
-                        ogr2ogr-clipsrclayer
-
-```
-
-"Normaal gebruik" met default parameters is dan eenvoudig:
-
-```bash
-gt2pc.xsh sample.csv
-```
-
-Dit geeft een `3dtiles` folder met daarin een 3D tile set met de point cloud met de volgende eigenschappen:
+Dit geeft een `3dtiles` folder met daarin een point cloud met de volgende eigenschappen:
 
 - Spatial reference system EPSG:4978 (geschikt voor Cesium)
-- verticale overdrijving: 100x
-- Punten zonder data niet opgeslagen
+- Verticale overdrijving: 100x
+- Nodata-punten uitgesloten
 - Kleuren toegekend volgens de standaard kleurentabel
-- De intensiteit ingesteld op 1
-- De classificatie ingesteld op de meest waarschijnlijke lithoklasse + 20
+- Intensity ingesteld op 1
+- Classificatie ingesteld op lithoklasse + 100
 
-Bij gebruik van een *boundig box* om te clippen is het correct gebruik van quotes belangrijk; bijvoorbeeld:
+Bij gebruik van een *bounding box* om te clippen is het correct gebruik van quotes belangrijk; bijvoorbeeld:
 
 ```bash
-gt2pc.xsh -v --clipsrc "57000 425000 58000 426000" sample.csv
+python3 gt2pc.py -v --clipsrc "57000 425000 58000 426000" sample.csv
 ```
 
-### Het gebruik van Docker voor de conversie
+## Het gebruik van Docker voor de conversie
 
-Er is een Docker build script (`Dockerfile`) en bijhorende bestanden beschikbaar waarmee bovenstaande gemakkelijk in 1 stap kan worden uitgevoerd, waarbij dan nog verschillende parameters instelbaar zijn.
+Er is een Dockerfile beschikbaar die `gt2pc.py` samen met alle afhankelijkheden (GDAL, py3dtiles) verpakt.
 
-#### Het bouwen van de container
-
-Na het installeren van Docker kan de container eenvoudig worden gebouwd middels:
+### Het bouwen van de container
 
 ```bash
 docker build -t 3dgeotop ./3dgeotop
 ```
 
-Het is vervolgens handig om het shell script `3dgeotop` te plaatsen in het zoekpad en uitvoerbaar te maken. 
+### Het gebruik van de container
 
-#### Het gebruik van de container
-
-##### `gt2pc`
-
-Indien het shell script `3dgeotop` is geplaatst op het zoekpad kan de container worden gebruikt middels een commando als:
+Indien het shell script `3dgeotop` is geplaatst op het zoekpad en uitvoerbaar is gemaakt:
 
 ```bash
-3dgeotop gt2pc -v --clipsrc "57000 425000 58000 426000" sample.csv
+3dgeotop python3 /usr/bin/gt2pc -v --clipsrc "57000 425000 58000 426000" sample.csv
 ```
 
-Eventueel kan de container ook gebruikt worden zonder shell script middels een commando als:
+Eventueel kan de container ook direct worden gebruikt met `docker run`:
 
 ```bash
-docker run -u "$UID" -w "$CWD" -v "$CWD":"$CWD" --net host -e PYTHONUNBUFFERED=0 3dgeotop "gt2pc sample.csv"
+docker run -u "$UID" -w "$PWD" -v "$PWD":"$PWD" --net host -e PYTHONUNBUFFERED=0 3dgeotop python3 /usr/bin/gt2pc sample.csv
 ```
 
-##### `ogr2ogr en py3dtiles`
-
-ogr/gdal en py3dtiles zijn beide beschikbaar in de container. Ze kunnen eenvoudig worden aangeroepen met bijvoorbeeld:
+ogr/gdal en py3dtiles zijn beide beschikbaar in de container:
 
 ```bash
-3dgeotop ogrinfo sample.csv
-3dgeotop py3dtiles info ./3dtiles/r4.pnts
+docker run -u "$UID" -w "$PWD" -v "$PWD":"$PWD" --net host 3dgeotop ogrinfo sample.csv
+docker run -u "$UID" -w "$PWD" -v "$PWD":"$PWD" --net host 3dgeotop py3dtiles info ./3dtiles/r4.pnts
 ```
 
-### Knippen en plakken met point clouds
+## Werken met meerdere kaartbladen
 
-Point clouds direct gebaseerd op de GeoTOP bestanden kunnen erg groot worden. Het is daarom zinnig om alleen die delen in de point cloud op te nemen die daadwerkelijk nodig zijn. `gt2pc` kan het juiste deel uitsnijden met behulp van  de `--clipsrc` en eventueel de `--clipsrclayer` opties.
+Point clouds gebaseerd op GeoTOP-data kunnen erg groot worden. Gebruik `--clipsrc` (en eventueel `--clipsrclayer`) om alleen het gewenste gebied uit te snijden.
 
-Het kan natuurlijk zijn dat het gebied van interesse in meerdere GeoTOP kaartbladen ligt. In dat geval kunnen de volgende werkwijzen worden gevolgd:
+Als het gewenste gebied meerdere GeoTOP-kaartbladen beslaat, zijn er twee aanpakken mogelijk:
 
--  uitsnijden en samenvoegen met `ogr2ogr` en daarna converteren tot point cloud met `gt2pc`
-- uitsnijden en converteren met `gt2pc` en daarna de point clouds samenvoegen met `py3dtiles merge`
+- Eerst clippen en samenvoegen met `ogr2ogr`, dan converteren met `gt2pc.py`
+- Per kaartblad clippen en converteren met `gt2pc.py`, dan de point clouds samenvoegen met `py3dtiles merge`
 
-### Het gebruik van point clouds in Cesium
+## Het gebruik van point clouds in Cesium
 
-Een viewer als Cesium haalt zelf de juiste onderdelen op uit een point cloud. het is dus niet nodig om een speciaal soort server in te richten zoals we dat doen voor WMS- of WFS-services. Het is voldoende om de point cloud ergens op een web server te plaatsen zodat deze bereikbaar is vanaf internet. Daarna kan deze in Cesium ontsloten worden met iets als:
+Cesium haalt zelf de juiste onderdelen op uit een point cloud. Het is dus niet nodig om een speciaal soort server in te richten. Het is voldoende om de `3dtiles` folder op een webserver te plaatsen en deze in Cesium te laden:
 
 ```javascript
-Cesium.Cesium3DTileset.fromUrl('https://mijnserver.nl/tiles/3dtiles/tileset.json')
+Cesium.Cesium3DTileset.fromUrl('https://your-server.example/3dtiles/tileset.json')
 ```
-

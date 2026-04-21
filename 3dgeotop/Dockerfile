@@ -8,10 +8,7 @@ RUN apt-get update && apt-get install -y git \
 
 RUN pip3 install --upgrade pip
 
-# next line equivalent to: pip install pygments prompt-toolkit setproctitle xonsh
-RUN pip3 install 'xonsh[full]'
 RUN pip3 install laspy[laszip]
-RUN pip3 install xontrib-argcomplete xontrib-sh
 
 RUN git clone https://gitlab.com/Oslandia/py3dtiles.git
 RUN python -m pip install -e /py3dtiles
@@ -19,13 +16,11 @@ RUN python -m pip install -e /py3dtiles
 # allow numba to do its thing even with unprivileged user
 ENV NUMBA_CACHE_DIR=/tmp
 
-COPY interactive.xsh /etc/xonshrc
-COPY interactive.xsh /root/.xonshrc
-
-COPY gt2pc.xsh /usr/bin/gt2pc
+COPY gt2pc.py /usr/bin/gt2pc
 COPY lut.csv /home/lut.csv
 
-RUN mkdir /.local /.cache /.config
-RUN chmod -R 777 /.local /.cache /.config /tmp
+RUN mkdir -p /.local /.cache /.config /tmp
+RUN chmod -R 777 /.local /.cache /.config
+RUN chmod 1777 /tmp
 
-CMD ["/usr/bin/gt2pc"]
+CMD ["python3", "/usr/bin/gt2pc"]

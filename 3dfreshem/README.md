@@ -110,18 +110,18 @@ Middels het volgende commando wordt de point cloud gemaakt:
 py3dtiles convert -v --srs_in 28992 --srs_out 4978 ./sample.xyz 
 ```
 
-Er is een `xonsh` script gemaakt `freshem2pc.xsh` om bovenstaande in 1 stap uit te voeren en optioneel nog wat zaken in te stellen als:
+Er is een Python script `freshem2pc.py` gemaakt om bovenstaande in 1 stap uit te voeren en optioneel nog wat zaken in te stellen als:
 
 - mate van verticale overdrijving
 - clippen tov een geometrie of bounding box
 - een andere kleurentabel
 
-### `freshem2pc.xsh`
+### `freshem2pc.py`
 
-`freshem2pc.xsh` is een `xonsh` script om bovenstaande eenvoudig uit te voeren. Het heeft een eigen help beschikbaar die getoond wordt door het script uit te voeren zonder argumenten, of met `-h` of met `--help` parameters:
+`freshem2pc.py` is een Python script om bovenstaande eenvoudig uit te voeren. Het heeft een eigen help beschikbaar die getoond wordt door het script uit te voeren zonder argumenten, of met `-h` of met `--help` parameters:
 
 ```bash
-freshem2pc.xsh -h
+python3 freshem2pc.py -h
 ```
 
 geeft:
@@ -168,7 +168,7 @@ options:
 "Normaal gebruik" met default parameters is dan eenvoudig:
 
 ```bash
-freshem2pc.xsh sample.csv
+python3 freshem2pc.py sample.csv
 ```
 
 Dit geeft een `3dtiles` folder met daarin een 3D tile set met de point cloud met de volgende eigenschappen:
@@ -180,7 +180,7 @@ Dit geeft een `3dtiles` folder met daarin een 3D tile set met de point cloud met
 Bij gebruik van een *boundig box* om te clippen is het correct gebruik van quotes belangrijk; bijvoorbeeld:
 
 ```bash
-freshem2pc.xsh -v --clipsrc "57000 425000 58000 426000" sample.csv
+python3 freshem2pc.py -v --clipsrc "57000 425000 58000 426000" sample.csv
 ```
 
 ### Het gebruik van Docker voor de conversie

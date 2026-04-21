@@ -1,54 +1,72 @@
 # 3DToolboxNL
 
-Het project 3DToolboxNL is gericht op het beschikbaar maken van open source tooling voor het werken met 3D informatie in met name Cesium, in de Nederlandse context.
+3DToolboxNL is an open-source collection of tools and scripts for preprocessing 3D geospatial data for use in [Cesium](https://cesium.com/)-based viewers such as the LEIA viewer. The project focuses on Dutch geospatial datasets and provides ready-to-use converters, Docker containers, and documentation for each tool.
 
-In dit project wordt niet alleen tooling ontwikkeld en beschikbaar gesteld, maar ook uitgebreid gedocumenteerd, zodat het gemakkelijk wordt om aan de slag te gaan.
+## Tools
 
-Beschikbaar zijn:
+| Tool | Description | Docs |
+|------|-------------|------|
+| **3dgeotop** | Converts [GeoTOP](https://basisregistratieondergrond.nl/inhoud-bro/registratieobjecten/modellen/geotop-gtm/) voxel model CSV data to 3D Tiles point clouds | [README](./3dgeotop) |
+| **3dfreshem** | Converts FRESHEM chloride concentration CSV data to 3D Tiles point clouds | [README](./3dfreshem) |
+| **ctb** | Documentation for using Cesium Terrain Builder to create quantized-mesh terrain models | [README](./ctb) |
+| **cts** | Documentation for serving quantized-mesh terrain models with Cesium Terrain Server | [README](./cts) |
+| **3d_buildings_from_footprints** | Generates LOD1.0 3D Tiles from building footprints with height values | [README](./3d_buildings_from_footprints) |
+| **netcdf_to_floodlayer** | Converts NetCDF flood model files to FloodLayer format for the LEIA viewer | [README](./netcdf_to_floodlayer) |
 
-- 3dgeotop: Tools voor het werken met GeoTOP.
-- 3dfreshem: Tools voor het werken met freshem data
-- Cesium Terrain Builder om een "quantized mesh" terreinmodel te maken als ondergrond in Cesium.
-- Cesium Terrain Server om een "quantized mesh" terreinmodel te serveren voor gebruik in Cesium.
-- 3D buildings from footprints: een tool om 3DTiles te genereren van gebouw-footprints en hoogtewaardes
-- NetCDF to FloodLayer, om een FloodLayer voor de Leia Viewer te genereren uit een NetCDF file.
+## Prerequisites
 
+- Python 3.8+
+- Docker (for containerized usage of 3dgeotop and 3dfreshem)
+- [GDAL/OGR](https://gdal.org/) (installed automatically inside the Docker containers)
+- [py3dtiles](https://gitlab.com/Oslandia/py3dtiles) (installed automatically inside the Docker containers)
 
-## 3dgeotop
+## Quick Start
 
-Dit onderdeel van de 3DtoolboxNL richt zich op [GeoTOP (GTM)](https://basisregistratieondergrond.nl/inhoud-bro/registratieobjecten/modellen/geotop-gtm/). Als eerste is er `gt2pc` beschikbaar gekomen.
+### 3dgeotop — GeoTOP to 3D Tiles point cloud
 
-Documentatie is [hier](3dgeotop) te vinden.
+Using Docker:
 
-## 3dfreshem
-Dit onderdeel van de 3DtoolboxNL richt zich op FRESHEM data. Meer info over deze dataset en een download is te vinden op: https://dataportaal.zeeland.nl/dataportaal/srv/dut/catalog.search#/metadata/5910b6c9-4020-4763-9586-abbf4a891d36
+```bash
+# Build the container
+docker build -t 3dgeotop ./3dgeotop
 
-Documentatie is [hier](3dfreshem) te vinden.
+# Convert a GeoTOP CSV file to 3D Tiles
+docker run -u "$UID" -w "$PWD" -v "$PWD":"$PWD" --net host 3dgeotop python3 /usr/bin/gt2pc sample.csv
+```
 
-### gt2pc
+Or run the Python script directly (requires GDAL and py3dtiles installed locally):
 
-Deze converter converteert de lithoklassen uit het GeoTop Voxel model naar een 3dtiles point cloud. De converter is geheel gebruiksklaar opgezet middels een Docker build script. Het is ook mogelijk een en ander te installeren en buiten Docker te gebruiken.
+```bash
+python3 3dgeotop/gt2pc.py sample.csv
+```
 
-## Cesium Terrain Builder
+### 3dfreshem — FRESHEM to 3D Tiles point cloud
 
-De Cesium Terrain Builder is een bestaande tool  om een "quantized mesh" terreinmodel te maken als ondergrond in Cesium. De tool is ontsloten als Docker container. 3DtoolboxNL voegt alleen wat documentatie toe. 
+Using Docker:
 
-Deze documentatie is [hier](./ctb) te vinden.
+```bash
+# Build the container
+docker build -t 3dfreshem ./3dfreshem
 
-## Cesium Terrain Server
+# Convert a FRESHEM CSV file to 3D Tiles
+docker run -u "$UID" -w "$PWD" -v "$PWD":"$PWD" --net host 3dfreshem python3 /usr/bin/freshem2pc sample.csv
+```
 
-Cesium Terrain Server kan onder meer een "quantized mesh" terrein model uitserveren voor gebruik in Cesium. Dit is bestaande tooling. 3DtoolboxNL voegt alleen wat documentatie toe. 
+Or run the Python script directly:
 
-Deze documentatie is [hier](./cts) te vinden.
+```bash
+python3 3dfreshem/freshem2pc.py sample.csv
+```
 
+### Using point clouds in Cesium
 
-## 3D Buildings from footprints
-Deze tool kan met een dataset van gebouw-footprints met hoogtewaardes een simpele (LOD1.0) 3D Tiles maken.
+Place the generated `3dtiles` folder on any web server and load it in Cesium:
 
-De documentatie is [hier](./3d_buildings_from_footprints) te vinden.
+```javascript
+Cesium.Cesium3DTileset.fromUrl('https://your-server.example/3dtiles/tileset.json')
+```
 
-## NetCDF to FloodLayer
-Overstromingsmodellen worden vaak als NetCDFs geleverd. Dit zijn een soort rasterfiles met veel lagen en vaak ook tijdinformatie. Deze tool kan NetCDF files lezen en omzetten naar een format (FloodLayer) die gelezen kan worden door de Leia Viewer voor 3D visualisatie.
+## License
 
-Deze documentatie is [hier](./netcdf_to_floodlayer/) te vinden.
+See [license.md](./license.md).
 
