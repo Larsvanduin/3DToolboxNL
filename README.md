@@ -29,10 +29,11 @@ Met Docker:
 ```bash
 # Bouw de container
 docker build -t 3dgeotop ./3dgeotop
+```
 
 # Converteer een GeoTOP CSV-bestand naar 3D Tiles
-docker run -u "$UID" -w "$PWD" -v "$PWD":"$PWD" --net host 3dgeotop python3 /usr/bin/gt2pc sample.csv
-```
+```pwsh
+docker run --rm -v "${PWD}:/work" -w /work 3dgeotop python3 /usr/bin/gt2pc sample.csv```
 
 Of voer het Python-script direct uit (vereist lokaal geïnstalleerde GDAL en py3dtiles):
 
@@ -47,9 +48,11 @@ Met Docker:
 ```bash
 # Bouw de container
 docker build -t 3dfreshem ./3dfreshem
+```
 
 # Converteer een FRESHEM CSV-bestand naar 3D Tiles
-docker run -u "$UID" -w "$PWD" -v "$PWD":"$PWD" --net host 3dfreshem python3 /usr/bin/freshem2pc sample.csv
+```pwsh
+docker run --rm -v "${PWD}:/work" -w /work 3dfreshem python3 /usr/bin/freshem2pc sample.vrt
 ```
 
 Of voer het Python-script direct uit:
